@@ -6,8 +6,6 @@ ShardPilot is a distributed database infrastructure platform combining a **Go qu
 
 ![ShardPilot Control Console](docs/console-preview.png)
 
-> **Demo Video:** [Watch Control Console Walkthrough (MP4)](docs/demo.mp4)
-
 ---
 
 ## Architecture
