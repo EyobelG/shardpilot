@@ -69,11 +69,18 @@ docker compose -f deploy/docker-compose.yml up -d
 | **Reactive (80% CPU)** | 14.73 | 1.557 | 0.324 | 18.0 MB | 1 |
 | **PAS (Ours)** | **15.09** | **1.543** | **0.310** | **2.0 MB** | **0** |
 
-![p99 Latency Over Time](benchmarks/plots/p99_latency.png)
+<details>
+<summary>Benchmark Plots (p99 Latency, Imbalance &amp; Regret, Migration Overhead)</summary>
 
-![Load Imbalance & Regret vs Oracle](benchmarks/plots/imbalance_and_regret.png)
+<p align="center">
+  <img src="benchmarks/plots/p99_latency.png" alt="p99 Latency Over Time" width="560" />
+</p>
+<p align="center">
+  <img src="benchmarks/plots/imbalance_and_regret.png" alt="Load Imbalance &amp; Regret vs Oracle" width="420" />
+  <img src="benchmarks/plots/migration_volume_fp.png" alt="Migration Volume &amp; False Positives" width="420" />
+</p>
 
-![Migration Volume & False Positives](benchmarks/plots/migration_volume_fp.png)
+</details>
 
 *See `benchmarks/run_benchmarks.py`, `benchmarks/plot_results.py`, and `docs/adr/` for methodology and architecture decisions.*
 
