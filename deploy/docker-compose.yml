@@ -1,0 +1,78 @@
+services:
+  postgres-shard-0:
+    image: postgres:16-alpine
+    container_name: shardpilot-pg-0
+    environment:
+      POSTGRES_USER: shardpilot
+      POSTGRES_PASSWORD: shardpilot_dev
+      POSTGRES_DB: shard_0
+    ports:
+      - "5432:5432"
+    cpus: "0.50"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shardpilot -d shard_0"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres-shard-1:
+    image: postgres:16-alpine
+    container_name: shardpilot-pg-1
+    environment:
+      POSTGRES_USER: shardpilot
+      POSTGRES_PASSWORD: shardpilot_dev
+      POSTGRES_DB: shard_1
+    ports:
+      - "5433:5432"
+    cpus: "0.50"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shardpilot -d shard_1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres-shard-2:
+    image: postgres:16-alpine
+    container_name: shardpilot-pg-2
+    environment:
+      POSTGRES_USER: shardpilot
+      POSTGRES_PASSWORD: shardpilot_dev
+      POSTGRES_DB: shard_2
+    ports:
+      - "5434:5432"
+    cpus: "0.50"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shardpilot -d shard_2"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: shardpilot-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: shardpilot-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    container_name: shardpilot-toxiproxy
+    ports:
+      - "8474:8474"
+      - "15432:15432"
+      - "15433:15433"
+      - "15434:15434"

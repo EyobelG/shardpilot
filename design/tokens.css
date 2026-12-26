@@ -1,0 +1,28 @@
+/* ShardPilot Design Tokens — Hybrid Dark Navy / Electric Blue */
+:root {
+  --sp-bg-canvas: #070B14;
+  --sp-bg-surface: #0E1628;
+  --sp-bg-elevated: #16213A;
+  --sp-border-subtle: #1F2D4A;
+  --sp-border-active: #2E4470;
+
+  --sp-accent-primary: #2563EB;
+  --sp-accent-electric: #38BDF8;
+  --sp-accent-glow: rgba(56, 189, 248, 0.16);
+
+  --sp-status-healthy: #10B981;
+  --sp-status-warning: #F59E0B;
+  --sp-status-critical: #EF4444;
+  --sp-status-migrating: #818CF8;
+
+  --sp-text-primary: #F1F5F9;
+  --sp-text-secondary: #94A3B8;
+  --sp-text-muted: #64748B;
+
+  --sp-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --sp-radius-sm: 6px;
+  --sp-radius-md: 10px;
+  --sp-radius-lg: 14px;
+}

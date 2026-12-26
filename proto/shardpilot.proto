@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package shardpilot.v1;
+
+option go_package = "github.com/shardpilot/shardpilot/proto/shardpilotv1;shardpilotv1";
+
+service PredictorService {
+  rpc RecommendPlan (ClusterTelemetry) returns (MigrationPlan);
+}
+
+message ShardMetrics {
+  string shard_id = 1;
+  double qps = 2;
+  double p99_latency_ms = 3;
+  double cpu_utilization = 4;
+  repeated KeyRangeHeat hot_ranges = 5;
+  double lock_wait_ms = 6;
+}
+
+message KeyRangeHeat {
+  string range_id = 1;
+  double qps = 2;
+  double write_qps = 3;
+  int64 estimated_bytes = 4;
+}
+
+message ClusterTelemetry {
+  int64 timestamp_unix = 1;
+  repeated ShardMetrics shards = 2;
+  int64 migration_budget_bytes = 3;
+  string strategy = 4;
+}
+
+message MigrationAction {
+  string range_id = 1;
+  string source_shard = 2;
+  string target_shard = 3;
+  double predicted_imbalance_reduction = 4;
+  double confidence_score = 5;
+  int64 estimated_bytes = 6;
+}
+
+message MigrationPlan {
+  string plan_id = 1;
+  repeated MigrationAction actions = 2;
+  string rationale = 3;
+  double predicted_max_qps = 4;
+  double predicted_imbalance_ratio = 5;
+}
