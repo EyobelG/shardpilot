@@ -4,7 +4,7 @@
 
 ShardPilot is a distributed database infrastructure platform combining a **Go query router & live migration coordinator**, **resource-capped PostgreSQL 16 shards**, a **Python/gRPC Predictive Adaptive Sharding (PAS) ML engine**, and a **Next.js observability & control console**.
 
-![ShardPilot Control Console](docs/console-preview.png)
+<img src="docs/console-preview.png" alt="ShardPilot Control Console" width="720" />
 
 ---
 
