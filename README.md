@@ -1,6 +1,14 @@
-# ShardPilot — Predictive Database Infrastructure
+# ShardPilot
 
-**Intelligent. Distributed. Adaptive.**
+```
+ ____  _                     _ ____  _ _       _
+/ ___|| |__   __ _ _ __ __| |  _ \(_) | ___ | |_
+\___ \| '_ \ / _` | '__/ _` | |_) | | |/ _ \| __|
+ ___) | | | | (_| | | | (_| |  __/| | | (_) | |_
+|____/|_| |_|\__,_|_|  \__,_|_|   |_|_|\___/ \__|
+```
+
+**Predictive Database Infrastructure — Intelligent. Distributed. Adaptive.**
 
 ShardPilot is a distributed database infrastructure platform combining a **Go query router & live migration coordinator**, **resource-capped PostgreSQL 16 shards**, a **Python/gRPC Predictive Adaptive Sharding (PAS) ML engine**, and a **Next.js observability & control console**.
 
@@ -13,18 +21,85 @@ ShardPilot is a distributed database infrastructure platform combining a **Go qu
 
 ---
 
-## Architecture
+## Highlights
+
+* **Live Migration Coordinator**: zero-downtime `PLANNED -> BACKFILL -> DUAL_WRITE -> VERIFY -> CUTOVER -> CLEANUP` state machine, guarded by monotonic fencing tokens and advisory leases — verified with zero lost writes under target-shard crash, injected network latency, and coordinator-restart-mid-cutover chaos tests.
+* **Predictive Adaptive Sharding (PAS)**: a Python/gRPC forecaster + cost-aware placement optimizer that migrates *before* tail-latency saturation, gated by hysteresis and per-range cooldowns to avoid thrashing on noisy spikes.
+* **Four routing strategies, benchmarked head-to-head**: Static partitioning, Consistent Hashing, Reactive (80% CPU threshold), and PAS — against an Oracle (hindsight-optimal) upper bound for regret measurement.
+* **Real resource contention**: PostgreSQL 16 shards run under real `cpus`/`mem_limit` cgroup caps (Docker Compose), so skewed workloads produce authentic CPU saturation and p99 tail-latency cliffs, not synthetic numbers.
+* **Control Console**: a Next.js + TypeScript dashboard polling the router's live `/api/*` endpoints — shard topology, key-range heatmap, strategy comparison chart, and a migration trigger wired to the real coordinator.
+* **Gated Ops Copilot**: a read-only, tool-calling LLM agent (`get_cluster_health`, `explain_migration`, `query_prometheus_range`, `simulate_what_if`) with a 16-scenario automated eval suite.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    LG["loadgen<br/>(uniform / zipfian / diurnal / flash-crowd)"] -->|HTTP| Proxy
+
+    subgraph Router["Go Query Router (:8080)"]
+        Proxy["Proxy<br/>/kv, /metrics, /api/*"]
+        Table["routing.Table<br/>static | consistent-hash | reactive | PAS"]
+        Coord["migration.Coordinator<br/>fencing tokens + advisory leases"]
+        Tel["telemetry.Collector<br/>Prometheus + OTel-style spans"]
+        Proxy --> Table
+        Proxy --> Coord
+        Proxy --> Tel
+    end
+
+    Router -->|Get / Put| S0[("shard-0<br/>PostgreSQL 16, 0.5 vCPU cap")]
+    Router -->|Get / Put| S1[("shard-1<br/>PostgreSQL 16, 0.5 vCPU cap")]
+    Router -->|Get / Put| S2[("shard-2<br/>PostgreSQL 16, 0.5 vCPU cap")]
+
+    Coord <-->|gRPC RecommendPlan| PAS["Python PAS Service (:50051)<br/>forecaster + cost-aware optimizer"]
+
+    Tel -->|scrape /metrics| Prom[Prometheus]
+    Prom --> Grafana[Grafana]
+
+    Proxy -->|"/api/health /api/topology<br/>/api/migrations"| Web["Next.js Control Console (:3000)"]
+```
 
 - **Data & Control Plane (Go):**
-  - `cmd/router` / `internal/router`: Thread-safe query proxy (`Static`, `Consistent Hash`, `Reactive`, `PAS`) with synchronous dual-write support, Prometheus `/metrics`, and REST APIs (`/api/health`, `/api/topology`, `/api/strategy`).
-  - `cmd/coordinator` / `internal/migration`: Zero-downtime migration state machine (`PLANNED -> BACKFILL -> DUAL_WRITE -> VERIFY -> CUTOVER -> CLEANUP`) with monotonic fencing tokens and advisory leases.
-  - `cmd/loadgen`: Deterministic seeded workload generator (`uniform`, `zipfian`, `diurnal`, `flash-crowd`).
+  - `cmd/router` / `internal/router`: thread-safe query proxy with synchronous dual-write support, an embedded migration coordinator, Prometheus `/metrics`, and REST APIs (`/api/health`, `/api/topology`, `/api/strategy`, `/api/migrations`, `/api/migrations/trigger`).
+  - `cmd/coordinator` / `internal/migration`: zero-downtime migration state machine, consulting the Python PAS service on an interval for cost-aware rebalance plans.
+  - `cmd/loadgen`: deterministic seeded workload generator (`uniform`, `zipfian`, `diurnal`, `flash-crowd`).
 - **Predictive Adaptive Sharding (`ml/`):**
-  - `ml/forecaster`: Sliding-window lag/rolling/slope feature extraction + gradient-boosted load forecasting.
-  - `ml/optimizer`: Cost-aware placement optimizer with hysteresis and per-range cooldowns, plus Reactive & Oracle baselines.
+  - `ml/forecaster`: sliding-window lag/rolling/slope feature extraction + gradient-boosted load forecasting.
+  - `ml/optimizer`: cost-aware placement optimizer with hysteresis and per-range cooldowns, plus Reactive & Oracle baselines.
   - `ml/server.py`: gRPC server implementing `shardpilot.v1.PredictorService/RecommendPlan`.
 - **Control Console (`web/`):**
-  - Next.js + TypeScript + Tailwind dark-navy infrastructure dashboard featuring live shard topology, strategy comparison curves, key-range heatmaps, and migration state machine pills.
+  - Next.js + TypeScript + Tailwind dark-navy infrastructure dashboard with live shard topology, strategy comparison curves, key-range heatmaps, and a real migration trigger form.
+
+---
+
+## Repository Structure
+
+```
+shardpilot/
+├── cmd/
+│   ├── router/          Go query proxy, routing table, embedded migration coordinator
+│   ├── coordinator/      Standalone PAS-driven rebalancing loop
+│   └── loadgen/          Reproducible Zipfian / diurnal / flash-crowd workload simulator
+├── internal/
+│   ├── routing/          Static, consistent-hash, and dynamic range-map routing table
+│   ├── migration/        Backfill, dual-write, verify, cutover, rollback state machine
+│   ├── router/            HTTP proxy, KV API, console JSON APIs
+│   ├── store/             Shard abstraction: in-memory + PostgreSQL implementations, leases
+│   ├── telemetry/         Prometheus metrics + lightweight trace spans
+│   └── pas/               Sub-millisecond in-process Go load forecaster (exported weights)
+├── proto/                 Protobuf definitions + generated Go/Python stubs
+├── ml/
+│   ├── forecaster/        Feature engineering, gradient-boosted training, weight export
+│   ├── optimizer/         Cost-aware placement optimizer + hysteresis
+│   └── server.py          gRPC inference server
+├── copilot/               Gated Ops Copilot agent + evaluation suite
+├── web/                   Next.js + TypeScript + Tailwind Control Console
+├── benchmarks/            Reproducible experiment scripts + matplotlib plots
+├── chaos/                 Failure-injection tests (crash, latency, coordinator restart)
+├── deploy/                docker-compose.yml, Prometheus, Grafana, Toxiproxy configs
+└── docs/adr/              Architecture Decision Records
+```
 
 ---
 
@@ -37,6 +112,7 @@ go test -v -race ./chaos/...
 
 ### 2. Run Python PAS Tests & Reproducible Benchmarks
 ```bash
+pip install -r requirements.txt
 python3 ml/test_pas.py
 python3 benchmarks/run_benchmarks.py
 ```
@@ -53,9 +129,21 @@ go run ./cmd/router --addr :8080 --strategy pas
 cd web && npm run dev
 ```
 
-### 4. Optional: Resource-Capped PostgreSQL 16 + Prometheus + Grafana
+### 4. Optional: Resource-Capped PostgreSQL 16 + Prometheus + Grafana + Toxiproxy
 ```bash
 docker compose -f deploy/docker-compose.yml up -d
+```
+
+---
+
+## Verification
+
+```bash
+go build ./...
+go test -v -race ./...          # chaos suite + local predictor, all packages
+python3 ml/test_pas.py          # forecaster + optimizer unit tests
+python3 copilot/eval_suite.py   # 16-scenario Ops Copilot eval
+cd web && npm run build         # Next.js type-check + production build
 ```
 
 ---
@@ -82,7 +170,7 @@ docker compose -f deploy/docker-compose.yml up -d
 
 </details>
 
-*See `benchmarks/run_benchmarks.py`, `benchmarks/plot_results.py`, and `docs/adr/` for methodology and architecture decisions.*
+*Reproduce with `benchmarks/run_benchmarks.py` and `benchmarks/plot_results.py`.*
 
 ---
 
@@ -95,3 +183,13 @@ python3 copilot/eval_suite.py
 # Export local weights for sub-millisecond Go inference
 python3 ml/forecaster/export_weights.py
 ```
+
+---
+
+## Technical Specifications
+
+Architecture decisions, with context and consequences:
+
+* [ADR-001: Zero-Downtime Live Migration with Dual-Write and Fencing Tokens](docs/adr/001-fencing-tokens-dual-write.md)
+* [ADR-002: Cost-Aware Placement Optimization with Hysteresis & Cooldowns](docs/adr/002-cost-aware-hysteresis.md)
+* [ADR-003: Hybrid Go Data/Control Plane + Python ML Forecasting Service over gRPC](docs/adr/003-hybrid-go-python-grpc.md)

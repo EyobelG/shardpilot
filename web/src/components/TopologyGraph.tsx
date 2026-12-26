@@ -22,11 +22,17 @@ interface TopologyGraphProps {
 }
 
 export function TopologyGraph({ shards, activeMigration }: TopologyGraphProps) {
-  const positions: Record<string, { x: number; y: number }> = {
-    "shard-0": { x: 130, y: 245 },
-    "shard-1": { x: 340, y: 245 },
-    "shard-2": { x: 550, y: 245 },
-  };
+  // Lay shards out evenly across the viewBox width so any shard count renders
+  // without overlap, instead of a fixed 3-slot map.
+  const margin = 50;
+  const innerWidth = 680 - margin * 2;
+  const n = Math.max(1, shards.length);
+  const spacing = innerWidth / n;
+  const scale = Math.min(1, Math.max(0.5, spacing / 200));
+  const positions: Record<string, { x: number; y: number }> = {};
+  shards.forEach((s, i) => {
+    positions[s.shard_id] = { x: margin + spacing * (i + 0.5), y: 245 };
+  });
 
   const routerPos = { x: 340, y: 58 };
 
@@ -122,7 +128,10 @@ export function TopologyGraph({ shards, activeMigration }: TopologyGraphProps) {
           const col = statusColor(s);
           const cpuPct = Math.round(s.cpu_utilization * 100);
           return (
-            <g key={s.shard_id} transform={`translate(${p.x - 86}, ${p.y - 44})`}>
+            <g
+              key={s.shard_id}
+              transform={`translate(${p.x - 86 * scale}, ${p.y - 44 * scale}) scale(${scale})`}
+            >
               <circle cx="86" cy="44" r="76" fill="url(#cyanGlow)" />
               <rect
                 width="172"

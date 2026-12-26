@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shardpilot/shardpilot/internal/migration"
 	"github.com/shardpilot/shardpilot/internal/router"
 	"github.com/shardpilot/shardpilot/internal/routing"
 	"github.com/shardpilot/shardpilot/internal/store"
@@ -53,6 +54,7 @@ func main() {
 	table := routing.NewTable(shardIDs, 64, routing.Strategy(*strategy))
 	tel := telemetry.NewCollector(shardIDs)
 	proxy := router.NewProxy(table, cluster, tel)
+	proxy.Coordinator = migration.NewCoordinator("router-embedded", table, cluster, tel)
 
 	srv := &http.Server{
 		Addr:              *addr,

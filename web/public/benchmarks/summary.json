@@ -1,0 +1,54 @@
+[
+  {
+    "strategy": "static",
+    "mean_p99_ms": 34.235,
+    "peak_p99_ms": 37.509,
+    "mean_imbalance": 2.282,
+    "oracle_imbalance": 1.2335,
+    "regret_vs_oracle": 1.0485,
+    "migration_mb": 0.0,
+    "migrations": 0,
+    "false_positives": 0,
+    "forecast_mae_qps": 67.6,
+    "forecast_rmse_qps": 93.1
+  },
+  {
+    "strategy": "consistent_hash",
+    "mean_p99_ms": 14.311,
+    "peak_p99_ms": 37.509,
+    "mean_imbalance": 1.5992,
+    "oracle_imbalance": 1.2335,
+    "regret_vs_oracle": 0.3657,
+    "migration_mb": 0.0,
+    "migrations": 0,
+    "false_positives": 0,
+    "forecast_mae_qps": 51.29,
+    "forecast_rmse_qps": 60.74
+  },
+  {
+    "strategy": "reactive",
+    "mean_p99_ms": 14.731,
+    "peak_p99_ms": 37.509,
+    "mean_imbalance": 1.5571,
+    "oracle_imbalance": 1.2335,
+    "regret_vs_oracle": 0.3236,
+    "migration_mb": 18.0,
+    "migrations": 9,
+    "false_positives": 1,
+    "forecast_mae_qps": 49.96,
+    "forecast_rmse_qps": 64.15
+  },
+  {
+    "strategy": "pas",
+    "mean_p99_ms": 15.088,
+    "peak_p99_ms": 37.509,
+    "mean_imbalance": 1.5432,
+    "oracle_imbalance": 1.2335,
+    "regret_vs_oracle": 0.3097,
+    "migration_mb": 2.0,
+    "migrations": 1,
+    "false_positives": 0,
+    "forecast_mae_qps": 48.62,
+    "forecast_rmse_qps": 60.16
+  }
+]

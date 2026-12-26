@@ -1,0 +1,4 @@
+numpy>=2.0
+scikit-learn>=1.5
+grpcio>=1.70
+protobuf>=6.33.6

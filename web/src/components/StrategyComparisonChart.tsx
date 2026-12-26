@@ -2,7 +2,7 @@
 
 import React from "react";
 
-interface SeriesPoint {
+export interface SeriesPoint {
   t: number;
   staticP99: number;
   reactiveP99: number;

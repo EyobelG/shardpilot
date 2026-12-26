@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy scikit-learn grpcio protobuf
+      - run: pip install -r requirements.txt
       - run: python3 ml/test_pas.py
       - run: python3 copilot/eval_suite.py
 

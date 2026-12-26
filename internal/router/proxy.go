@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/shardpilot/shardpilot/internal/migration"
 	"github.com/shardpilot/shardpilot/internal/routing"
 	"github.com/shardpilot/shardpilot/internal/store"
 	"github.com/shardpilot/shardpilot/internal/telemetry"
@@ -23,7 +25,12 @@ type Proxy struct {
 
 	writeSeq atomic.Int64
 
-	// Optional hook to expose migration history on /api/migrations.
+	// Optional coordinator sharing this Proxy's Table/Cluster, used to serve
+	// /api/migrations history and to run migrations triggered from /api/migrations/trigger.
+	Coordinator *migration.Coordinator
+
+	// Optional hook to expose migration history on /api/migrations; takes
+	// precedence over Coordinator.History() when set.
 	MigrationsProvider func() any
 }
 
@@ -110,6 +117,7 @@ func (p *Proxy) Handler() http.Handler {
 	mux.HandleFunc("/api/topology", p.handleTopology)
 	mux.HandleFunc("/api/strategy", p.handleStrategy)
 	mux.HandleFunc("/api/migrations", p.handleMigrations)
+	mux.HandleFunc("/api/migrations/trigger", p.handleMigrationTrigger)
 
 	return withCORS(mux)
 }
@@ -264,11 +272,59 @@ func (p *Proxy) handleStrategy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Proxy) handleMigrations(w http.ResponseWriter, r *http.Request) {
-	if p.MigrationsProvider == nil {
+	switch {
+	case p.MigrationsProvider != nil:
+		writeJSON(w, http.StatusOK, map[string]any{"migrations": p.MigrationsProvider()})
+	case p.Coordinator != nil:
+		writeJSON(w, http.StatusOK, map[string]any{"migrations": p.Coordinator.History()})
+	default:
 		writeJSON(w, http.StatusOK, map[string]any{"migrations": []any{}})
+	}
+}
+
+// handleMigrationTrigger starts a live migration of a key range to a target shard,
+// driven by the Proxy's own Table/Cluster so the console's topology view reflects it.
+func (p *Proxy) handleMigrationTrigger(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"migrations": p.MigrationsProvider()})
+	if p.Coordinator == nil {
+		http.Error(w, "migration coordinator not configured", http.StatusServiceUnavailable)
+		return
+	}
+	var req struct {
+		RangeID     string `json:"range_id"`
+		TargetShard string `json:"target_shard"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RangeID == "" || req.TargetShard == "" {
+		http.Error(w, "range_id and target_shard are required", http.StatusBadRequest)
+		return
+	}
+	info, err := p.Table.GetRange(req.RangeID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if info.PrimaryShard == req.TargetShard {
+		http.Error(w, "range is already on target shard", http.StatusConflict)
+		return
+	}
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if _, err := p.Coordinator.Execute(ctx, req.RangeID, info.PrimaryShard, req.TargetShard); err != nil {
+			log.Printf("triggered migration %s (%s -> %s) failed: %v", req.RangeID, info.PrimaryShard, req.TargetShard, err)
+		}
+	}()
+
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"status":       "started",
+		"range_id":     req.RangeID,
+		"source_shard": info.PrimaryShard,
+		"target_shard": req.TargetShard,
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
