@@ -9,21 +9,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Instrument-panel palette: warm graphite bezel + aviation annunciator
+        // colors (amber = active/caution, green = nominal, red = critical),
+        // not the generic near-black + cyan-glow dashboard default.
         sp: {
-          canvas: "#070B14",
-          surface: "#0E1628",
-          elevated: "#16213A",
-          border: "#1F2D4A",
-          "border-active": "#2E4470",
-          primary: "#2563EB",
-          electric: "#38BDF8",
-          healthy: "#10B981",
-          warning: "#F59E0B",
-          critical: "#EF4444",
-          migrating: "#818CF8",
-          text: "#F1F5F9",
-          "text-secondary": "#94A3B8",
-          "text-muted": "#64748B",
+          canvas: "#15171C",
+          surface: "#1C1F26",
+          elevated: "#262A32",
+          border: "#33373F",
+          "border-active": "#4A4E57",
+          primary: "#FFB400",
+          electric: "#FFB400",
+          healthy: "#4C9A6A",
+          warning: "#D99A3D",
+          critical: "#E5484D",
+          migrating: "#C98A3E",
+          text: "#EDEAE2",
+          "text-secondary": "#A8A296",
+          "text-muted": "#6F6B62",
         },
       },
       fontFamily: {

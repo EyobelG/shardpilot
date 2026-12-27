@@ -118,6 +118,7 @@ func (p *Proxy) Handler() http.Handler {
 	mux.HandleFunc("/api/strategy", p.handleStrategy)
 	mux.HandleFunc("/api/migrations", p.handleMigrations)
 	mux.HandleFunc("/api/migrations/trigger", p.handleMigrationTrigger)
+	mux.HandleFunc("/api/chaos", p.handleChaos)
 
 	return withCORS(mux)
 }
@@ -325,6 +326,45 @@ func (p *Proxy) handleMigrationTrigger(w http.ResponseWriter, r *http.Request) {
 		"source_shard": info.PrimaryShard,
 		"target_shard": req.TargetShard,
 	})
+}
+
+// handleChaos crashes or revives a live shard in place, the same fault injected by
+// chaos/chaos_test.go, so the console can prove zero-lost-writes against the real
+// coordinator instead of only in a Go test. Only MemoryShard supports it.
+func (p *Proxy) handleChaos(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ShardID string `json:"shard_id"`
+		Action  string `json:"action"` // "kill" | "revive"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ShardID == "" {
+		http.Error(w, "shard_id is required", http.StatusBadRequest)
+		return
+	}
+	shard, err := p.Cluster.Shard(req.ShardID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	mem, ok := shard.(*store.MemoryShard)
+	if !ok {
+		http.Error(w, "chaos injection only supported on in-memory shards", http.StatusNotImplemented)
+		return
+	}
+	switch req.Action {
+	case "kill":
+		mem.SetDown(true)
+	case "revive":
+		mem.SetDown(false)
+	default:
+		http.Error(w, "action must be \"kill\" or \"revive\"", http.StatusBadRequest)
+		return
+	}
+	log.Printf("chaos: shard %s action=%s", req.ShardID, req.Action)
+	writeJSON(w, http.StatusOK, map[string]any{"shard_id": req.ShardID, "action": req.Action})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

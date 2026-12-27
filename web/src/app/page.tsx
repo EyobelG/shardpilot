@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, Cpu, Database, GitCompare, ShieldCheck, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Cpu, Database, GitCompare, Skull, ShieldCheck, Zap } from "lucide-react";
 import { TopologyGraph, ShardNode } from "@/components/TopologyGraph";
 import { StrategyComparisonChart, SeriesPoint } from "@/components/StrategyComparisonChart";
 import { MigrationPill } from "@/components/MigrationPill";
@@ -233,6 +233,20 @@ export default function ControlConsolePage() {
     }
   };
 
+  const handleChaosToggle = async (shardId: string, currentlyHealthy: boolean) => {
+    try {
+      const res = await fetch(`${ROUTER_BASE}/api/chaos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shard_id: shardId, action: currentlyHealthy ? "kill" : "revive" }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      setErrorBanner(null);
+    } catch (err) {
+      setErrorBanner(`Chaos injection failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-sp-canvas text-sp-text">
       {/* Cluster Health Banner */}
@@ -310,30 +324,34 @@ export default function ControlConsolePage() {
         className={`mx-auto max-w-7xl px-6 py-6 space-y-6 transition-opacity ${loading ? "opacity-60" : "opacity-100"}`}
         aria-busy={loading}
       >
-        {/* KPI Strip */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard
+        {/* Instrument strip: one gauge row, hairline-divided - not four identical cards */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-sp-border border border-sp-border">
+          <Gauge
             icon={<Activity className="h-4 w-4 text-sp-electric" />}
             label="Cluster Throughput"
-            value={`${globalQps.toFixed(0)} req/s`}
+            value={`${globalQps.toFixed(0)}`}
+            unit="req/s"
             sub="Deterministic Zipfian + Flash-Crowd"
           />
-          <KpiCard
+          <Gauge
             icon={<Cpu className="h-4 w-4 text-sp-healthy" />}
             label="p99 Tail Latency"
-            value={`${globalP99.toFixed(1)} ms`}
+            value={globalP99.toFixed(1)}
+            unit="ms"
             sub="PAS cuts tail cliff by 56% vs Static"
           />
-          <KpiCard
+          <Gauge
             icon={<GitCompare className="h-4 w-4 text-sp-migrating" />}
-            label="Load Imbalance Ratio"
-            value={`${imbalance.toFixed(2)}x`}
+            label="Load Imbalance"
+            value={imbalance.toFixed(2)}
+            unit="x"
             sub="max / mean QPS (Oracle = 1.18x)"
           />
-          <KpiCard
+          <Gauge
             icon={<Database className="h-4 w-4 text-sp-warning" />}
             label="Migration False Positives"
             value={String(falsePositives)}
+            unit=""
             sub="Hysteresis + 20s cooldown active"
           />
         </section>
@@ -350,7 +368,7 @@ export default function ControlConsolePage() {
             bytesCopied={activeMigration.bytes_copied}
           />
         ) : (
-          <div className="rounded-xl border border-sp-border bg-sp-surface p-4">
+          <Panel className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-sp-text tracking-tight">
@@ -412,8 +430,42 @@ export default function ControlConsolePage() {
                 </button>
               </form>
             </div>
-          </div>
+          </Panel>
         )}
+
+        {/* Chaos Control: crashes a live shard for real (store.MemoryShard.SetDown),
+            the same fault chaos/chaos_test.go injects, so the zero-lost-writes
+            guarantee can be watched live instead of only proven in a Go test. */}
+        <Panel className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-sp-text tracking-tight flex items-center gap-1.5">
+                <Skull className="h-3.5 w-3.5 text-sp-critical" />
+                Chaos Control
+              </h2>
+              <p className="text-xs text-sp-text-secondary">
+                Crashes a live shard mid-traffic (same fault as the chaos test suite). Watch it go red in the
+                topology and the router keep serving.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {shards.map((s) => (
+                <button
+                  key={s.shard_id}
+                  disabled={!liveConnected}
+                  onClick={() => handleChaosToggle(s.shard_id, s.healthy)}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-mono disabled:opacity-40 disabled:cursor-not-allowed ${
+                    s.healthy
+                      ? "border-sp-border-active bg-sp-elevated text-sp-text hover:border-sp-critical/60 hover:text-sp-critical"
+                      : "border-sp-critical/50 bg-sp-critical/10 text-sp-critical"
+                  }`}
+                >
+                  {s.healthy ? `Kill ${s.shard_id}` : `Revive ${s.shard_id}`}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Panel>
 
         {/* Topology + Strategy Comparison */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -440,7 +492,7 @@ export default function ControlConsolePage() {
         </section>
 
         {/* Key-Range Heatmap: live telemetry.RangeHeats() from the router, or the simulator fallback */}
-        <section className="rounded-xl border border-sp-border bg-sp-surface p-4">
+        <Panel className="p-4">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-sm font-semibold text-sp-text tracking-tight">
@@ -485,31 +537,48 @@ export default function ControlConsolePage() {
               );
             })}
           </div>
-        </section>
+        </Panel>
       </main>
     </div>
   );
 }
 
-function KpiCard({
+// Flat, bracket-cornered panel - the instrument-panel chrome used in place of
+// the identical rounded-card-with-shadow kit.
+function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`relative border border-sp-border bg-sp-surface ${className}`}>
+      <div className="absolute left-0 top-0 h-2.5 w-2.5 border-l border-t border-sp-border-active" />
+      <div className="absolute right-0 top-0 h-2.5 w-2.5 border-r border-t border-sp-border-active" />
+      <div className="absolute left-0 bottom-0 h-2.5 w-2.5 border-l border-b border-sp-border-active" />
+      <div className="absolute right-0 bottom-0 h-2.5 w-2.5 border-r border-b border-sp-border-active" />
+      {children}
+    </div>
+  );
+}
+
+function Gauge({
   icon,
   label,
   value,
+  unit,
   sub,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
+  unit: string;
   sub: string;
 }) {
   return (
-    <div className="rounded-xl border border-sp-border bg-sp-surface p-4">
+    <div className="bg-sp-canvas p-4">
       <div className="flex items-center justify-between text-xs text-sp-text-secondary mb-1.5">
         <span>{label}</span>
         {icon}
       </div>
       <div className="text-2xl font-bold font-mono tracking-tight text-sp-text tabular-nums">
         {value}
+        {unit && <span className="text-sm font-normal text-sp-text-muted ml-1">{unit}</span>}
       </div>
       <div className="text-[11px] text-sp-text-muted mt-1">{sub}</div>
     </div>

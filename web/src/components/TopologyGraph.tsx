@@ -44,7 +44,7 @@ export function TopologyGraph({ shards, activeMigration }: TopologyGraphProps) {
   };
 
   return (
-    <div className="topology-grid relative rounded-xl border border-sp-border p-4 overflow-hidden">
+    <div className="topology-grid relative border border-sp-border p-4 overflow-hidden">
       <div className="flex items-center justify-between mb-2">
         <div>
           <h2 className="text-sm font-semibold text-sp-text tracking-tight">

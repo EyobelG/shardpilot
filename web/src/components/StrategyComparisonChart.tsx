@@ -34,7 +34,7 @@ export function StrategyComparisonChart({ data }: StrategyComparisonChartProps) 
   };
 
   return (
-    <div className="rounded-xl border border-sp-border bg-sp-surface p-4">
+    <div className="border border-sp-border bg-sp-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 className="text-sm font-semibold text-sp-text tracking-tight">

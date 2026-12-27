@@ -1,9 +1,15 @@
 "use client";
 
 import React from "react";
-import { Check, Loader2 } from "lucide-react";
 
 const STEPS = ["BACKFILL", "DUAL_WRITE", "VERIFY", "CUTOVER", "DONE"] as const;
+const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
+  BACKFILL: "BKF",
+  DUAL_WRITE: "DWR",
+  VERIFY: "VER",
+  CUTOVER: "CUT",
+  DONE: "DONE",
+};
 
 interface MigrationPillProps {
   migrationId: string;
@@ -15,6 +21,9 @@ interface MigrationPillProps {
   bytesCopied: number;
 }
 
+// A flight strip: the paper slip an air-traffic controller slides along a rack
+// as an aircraft clears each stage. The migration's own progress reads the
+// same way - one ladder of stage tabs, the current one lit, not a rounded pill.
 export function MigrationPill({
   migrationId,
   rangeId,
@@ -25,55 +34,61 @@ export function MigrationPill({
   bytesCopied,
 }: MigrationPillProps) {
   const activeIdx = STEPS.indexOf(state as (typeof STEPS)[number]);
+  const isRolledBack = state === "ROLLED_BACK";
 
   return (
-    <div className="rounded-xl border border-sp-border bg-sp-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-xs px-2 py-0.5 rounded bg-sp-elevated border border-sp-border text-sp-electric">
-            {migrationId}
-          </span>
-          <span className="text-sm font-medium text-sp-text">
-            Range <span className="font-mono text-sp-electric">{rangeId}</span>:{" "}
-            <span className="font-mono">{source}</span> &rarr;{" "}
+    <div className="relative border border-sp-border bg-sp-surface">
+      <div className="absolute left-0 top-0 h-2.5 w-2.5 border-l border-t border-sp-border-active" />
+      <div className="absolute right-0 top-0 h-2.5 w-2.5 border-r border-t border-sp-border-active" />
+      <div className="absolute left-0 bottom-0 h-2.5 w-2.5 border-l border-b border-sp-border-active" />
+      <div className="absolute right-0 bottom-0 h-2.5 w-2.5 border-r border-b border-sp-border-active" />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-xs text-sp-text-muted">{migrationId}</span>
+          <span className="text-sm text-sp-text">
+            <span className="font-mono text-sp-electric">{rangeId}</span>{" "}
+            <span className="font-mono">{source}</span>
+            <span className="text-sp-text-muted mx-1">&rarr;</span>
             <span className="font-mono">{target}</span>
           </span>
         </div>
         <div className="flex items-center gap-3 text-xs font-mono text-sp-text-secondary tabular-nums">
-          <span>
-            Lease Token: <strong className="text-sp-text">#{fencingToken}</strong>
-          </span>
-          <span>
-            Moved: <strong className="text-sp-text">{(bytesCopied / (1024 * 1024)).toFixed(2)} MB</strong>
-          </span>
+          <span>token #{fencingToken}</span>
+          <span>{(bytesCopied / (1024 * 1024)).toFixed(2)} MB moved</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="flex px-4 py-3 gap-px bg-sp-border mt-2">
         {STEPS.map((step, idx) => {
           const isDone = state === "DONE" || (activeIdx > idx && activeIdx !== -1);
           const isCurrent = activeIdx === idx && state !== "DONE";
           return (
             <div
               key={step}
-              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[11px] font-mono transition-colors ${
-                isDone
-                  ? "border-sp-healthy/40 bg-sp-healthy/10 text-sp-healthy"
+              className={`flex-1 flex items-center justify-center gap-1.5 bg-sp-canvas px-2 py-2.5 text-[11px] font-mono tracking-wide transition-colors ${
+                isRolledBack
+                  ? "text-sp-critical"
+                  : isDone
+                  ? "text-sp-healthy"
                   : isCurrent
-                  ? "border-sp-migrating/60 bg-sp-migrating/15 text-sp-migrating"
-                  : "border-sp-border bg-sp-canvas/50 text-sp-text-muted"
+                  ? "text-sp-electric"
+                  : "text-sp-text-muted"
               }`}
             >
-              {isDone ? (
-                <Check className="h-3.5 w-3.5 shrink-0" />
-              ) : isCurrent ? (
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-              ) : null}
-              <span className="truncate">{step.replace("_", "-")}</span>
+              {isCurrent && !isRolledBack && (
+                <span className="h-1.5 w-1.5 rounded-full bg-sp-electric animate-pulse" />
+              )}
+              {STEP_LABEL[step]}
             </div>
           );
         })}
       </div>
+      {isRolledBack && (
+        <p className="px-4 pb-3 text-[11px] font-mono text-sp-critical">
+          rolled back before cutover &mdash; source of truth never left shard {source}
+        </p>
+      )}
     </div>
   );
 }
